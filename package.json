@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "status": "tgcloud status",
-    "deploy": "tgcloud push tgcloud/lib tgcloud/tasks tgcloud/handlers"
+    "deploy": "tgcloud push tgcloud/schema.js tgcloud/lib tgcloud/tasks tgcloud/handlers"
   },
   "devDependencies": {
     "@tgcloud/cli": "0.3.0"

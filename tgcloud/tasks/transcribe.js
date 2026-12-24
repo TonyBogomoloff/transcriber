@@ -1,12 +1,15 @@
+import { record } from '../lib/stats.js';
 import { api } from 'sdk';
 import { transcribe, FAILED } from '../lib/audio.js';
 
-export default async function ({ chat_id, message_id, file_id, circle }) {
+export default async function ({ chat_id, message_id, file_id, circle, user, day, duration }) {
   const reply_parameters = { message_id, allow_sending_without_reply: true };
   const status = await api.sendMessage({ chat_id, reply_parameters, text: 'Конвертирую аудио в текст...' });
   let text;
   try {
-    text = await transcribe(await api.getFileContent(file_id), circle);
+    const result = await transcribe(await api.getFileContent(file_id), circle);
+    text = result.text ?? result;
+    if (result.text) await record(user, day, 'done', duration);
   } catch {
     // No provider body, file identifiers, or user content in logs or replies.
     text = FAILED;

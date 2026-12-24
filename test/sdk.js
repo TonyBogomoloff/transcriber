@@ -36,3 +36,12 @@ export function reset(result) {
   api.getFileContent = async () => new TextEncoder().encode('OggS');
   response = result;
 }
+
+import { DatabaseSync } from 'node:sqlite';
+const sql = new DatabaseSync(':memory:');
+sql.exec('CREATE TABLE daily(user_id INTEGER, day TEXT, started INTEGER, requests INTEGER, completed INTEGER, seconds INTEGER, UNIQUE(day,user_id))');
+export const db = {
+  run: (query, args) => sql.prepare(query).run(args),
+  get: (query, args = {}) => sql.prepare(query).get(args),
+  all: query => sql.prepare(query).all(),
+};

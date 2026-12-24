@@ -52,3 +52,26 @@ test('rate limit and failed download replace the progress text without leaking e
   await transcribe(job);
   assert.match(calls.at(-1).text, /^Не удалось расшифровать запись\. Попробуй позже\.$/);
 });
+
+test('only private owner sees unique people and successful duration', async () => {
+  const { kv } = await import('./sdk.js');
+  const get = kv.get;
+  kv.get = async key => key === 'admin_id' ? 8 : 'stub';
+  const ask = (id, type) => message({ text: '/admin', from: { id }, chat: { id, type } }, ctx);
+  reset({ text: 'Привет' });
+  await ask(9, 'private');
+  await ask(8, 'group');
+  assert.equal(calls.length, 0);
+  const from = { id: 9 };
+  await message({ chat, from, text: '/start' }, ctx);
+  const send = async () => {
+    await message({ ...voice, from, voice: { ...voice.voice, duration: 65 } }, { update: { update_id: 12 } });
+    await transcribe(tasks.queue[0]);
+  };
+  await send();
+  reset({ status: 429 });
+  await send();
+  await ask(8, 'private');
+  kv.get = get;
+  assert.match(calls.at(-1).text, /Всего пользователей — 1.*start — 1.*Сегодня — 1.*1 мин 5 с · 1 шт/s);
+});

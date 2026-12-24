@@ -43,5 +43,6 @@ export async function transcribe(bytes, circle) {
   if (response.status === 400) return UNSUPPORTED;
   if (!response.ok) return FAILED;
   const result = await response.json();
-  return result.text?.trim() || 'Не удалось разобрать речь в записи.';
+  const text = result.text?.trim();
+  return text ? { text } : 'Не удалось разобрать речь в записи.';
 }
