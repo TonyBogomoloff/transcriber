@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
   "schedules": {
-    "daily-report": { "task": "dailyReport", "cron": "0 9 * * *", "enabled": false }
+    "daily-report": { "task": "dailyReport", "cron": "0 9 * * *", "enabled": true }
   }
 }
