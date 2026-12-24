@@ -1,0 +1,13 @@
+{
+  "name": "whisper-serverless",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "status": "tgcloud status",
+    "deploy": "tgcloud push tgcloud/lib tgcloud/tasks tgcloud/handlers"
+  },
+  "devDependencies": {
+    "@tgcloud/cli": "0.3.0"
+  }
+}

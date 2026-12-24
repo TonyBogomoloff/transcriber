@@ -1,0 +1,54 @@
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+// Only the Telegram boundary is mocked. Run the actual handler and queued task.
+registerHooks({
+  resolve(name, context, next) {
+    if (name === 'sdk') return { url: new URL('./sdk.js', import.meta.url).href, shortCircuit: true };
+    return next(name, context);
+  },
+});
+const { default: message } = await import('../tgcloud/handlers/message.js');
+const { default: transcribe } = await import('../tgcloud/tasks/transcribe.js');
+const { api, tasks, calls, requests, reset } = await import('./sdk.js');
+const chat = { id: 8 };
+const ctx = { update: { update_id: 7 } };
+const voice = { chat, message_id: 3, voice: { file_id: 'sample' } };
+
+test('a repeated voice update costs one request and returns all text intact', async () => {
+  const text = 'я'.repeat(4095) + '🎤' + ' абзац'.repeat(800);
+  reset({ text });
+  await Promise.all([message(voice, ctx), message(voice, ctx)]);
+  assert.equal(tasks.queue.length, 1);
+  await transcribe(tasks.queue[0]);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].get('model'), 'gpt-transcribe');
+  assert.equal(requests[0].get('file').name, 'audio.ogg');
+  assert.equal(calls[1].message_id, calls[0].message_id);
+  const parts = calls.slice(1).map(call => call.text);
+  assert.ok(parts.every(s => s.length <= 4096 && s.isWellFormed()));
+  assert.equal(parts.join(''), text);
+});
+
+test('unsupported video and oversized files do not leave Telegram', async () => {
+  reset({});
+  await message({ chat, audio: { file_size: 21 * 1024 ** 2 } }, ctx);
+  assert.match(calls[0].text, /20 МБ/);
+  assert.equal(tasks.queue.length, 0);
+  await message({ chat, message_id: 4, video_note: { file_id: 'bad' } }, { update: { update_id: 8 } });
+  await transcribe(tasks.queue[0]);
+  assert.match(calls.at(-1).text, /Не удалось прочитать/);
+  assert.equal(requests.length, 0);
+});
+
+test('rate limit and failed download replace the progress text without leaking errors', async () => {
+  reset({ status: 429 });
+  await message(voice, ctx);
+  const job = tasks.queue[0];
+  await transcribe(job);
+  assert.match(calls.at(-1).text, /Лимит/);
+  api.getFileContent = async () => { throw Error('private data'); };
+  await transcribe(job);
+  assert.match(calls.at(-1).text, /^Не удалось расшифровать запись\. Попробуй позже\.$/);
+});
