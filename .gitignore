@@ -1,3 +1,8 @@
 .tgcloud/
 node_modules/
 .env*
+config.json
+*.pem
+*.key
+credentials
+secrets.json

@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Check all outgoing history without printing the matching data."""
+import re
+import subprocess
+import sys
+
+def git(*args):
+    return subprocess.check_output(['git', *args])
+
+secret = re.compile(rb'sk-[\w-]{20,}|(?:app)?\d{6,}:[\w-]{20,}|gh[pousr]_[\w]{25,}|github_pat_\w{30,}|-----BEGIN [\w ]*PRIVATE KEY-----|Bearer\s+[\w.-]{24,}')
+private = re.compile(rb'(^|/)(\.tgcloud|\.env[^/]*|config\.json|credentials|secrets\.json|[^/]+\.(pem|key))(/|$)')
+seen = set()
+for line in sys.stdin:
+    _, head, _, _ = line.split()
+    if not head.strip('0'):
+        continue
+    for commit in git('rev-list', head).splitlines():
+        if secret.search(git('show', '-s', '--format=%B', commit)):
+            sys.exit('Possible secret in commit message')
+        for entry in git('ls-tree', '-rz', commit).split(b'\0'):
+            if not entry:
+                continue
+            meta, path = entry.split(b'\t', 1)
+            oid = meta.split()[2]
+            if private.search(path):
+                sys.exit('Private file in history: ' + path.decode(errors='replace'))
+            if oid not in seen and secret.search(git('cat-file', 'blob', oid)):
+                sys.exit('Possible credential in ' + path.decode(errors='replace'))
+            seen.add(oid)
