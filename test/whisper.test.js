@@ -75,3 +75,24 @@ test('only private owner sees unique people and successful duration', async () =
   kv.get = get;
   assert.match(calls.at(-1).text, /Всего пользователей — 1.*start — 1.*Сегодня — 1.*1 мин 5 с · 1 шт/s);
 });
+
+test('repeat visits keep original timestamps and only successful speech gets seconds', async () => {
+  const { db } = await import('./sdk.js');
+  const from = { id: 1001 };
+  reset({ text: 'Привет' });
+  await message({ chat, from, date: 1700000000, text: '/start' }, ctx);
+  for (const id of [21, 21, 22]) {
+    await message({ ...voice, from, date: 1700086400, voice: { ...voice.voice, duration: 45 } },
+      { update: { update_id: id } });
+  }
+  const [first, second] = tasks.queue;
+  await transcribe(second);
+  reset({ status: 429 });
+  await transcribe(first);
+  assert.deepEqual(db.all('SELECT * FROM activity WHERE user_id=1001 ORDER BY sent_at,update_id')
+    .map(row => [row.sent_at, row.kind, row.completed, row.seconds]), [
+    [1700000000, 'start', 0, 0],
+    [1700086400, 'request', 0, 0],
+    [1700086400, 'request', 1, 45],
+  ]);
+});

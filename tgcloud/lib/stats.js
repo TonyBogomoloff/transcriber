@@ -1,7 +1,24 @@
 import { api, db, kv } from 'sdk';
 
-export async function record(user, day, event, duration = 0) {
+export async function record(user, day, event, duration = 0, visit) {
   if (!Number.isSafeInteger(user) || !day) return;
+  const seconds = Number.isSafeInteger(duration) && duration > 0 ? duration : 0;
+  if (Number.isSafeInteger(visit?.at) && Number.isSafeInteger(visit.update)) {
+    try {
+      // A completion belongs to the original message even across UTC midnight.
+      await db.run(`INSERT INTO activity(user_id, sent_at, update_id, kind, completed, seconds)
+        VALUES (:user, :at, :update, :kind, :done, :seconds)
+        ON CONFLICT(user_id, sent_at, update_id) DO UPDATE SET
+          completed = excluded.completed, seconds = excluded.seconds
+        WHERE excluded.completed = 1 AND activity.completed = 0`, {
+        ':user': user, ':at': visit.at, ':update': visit.update,
+        ':kind': event === 'start' ? 'start' : 'request',
+        ':done': Number(event === 'done'), ':seconds': seconds,
+      });
+    } catch {
+      console.warn('Activity write failed');
+    }
+  }
   try {
     await db.run(`INSERT INTO daily(user_id, day, started, requests, completed, seconds)
       VALUES (:user, :day, :started, :requests, :completed, :seconds)
@@ -10,7 +27,7 @@ export async function record(user, day, event, duration = 0) {
         completed = completed + excluded.completed, seconds = seconds + excluded.seconds`, {
       ':user': user, ':day': day, ':started': Number(event === 'start'),
       ':requests': Number(event === 'request'), ':completed': Number(event === 'done'),
-      ':seconds': Number.isSafeInteger(duration) && duration > 0 ? duration : 0,
+      ':seconds': seconds,
     });
   } catch {
     // Statistics failures must never interrupt a transcription.

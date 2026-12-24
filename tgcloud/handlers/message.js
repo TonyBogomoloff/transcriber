@@ -15,7 +15,8 @@ export default async function (message, ctx) {
   const chat_id = message.chat.id;
   const user = message.sender_chat || message.from?.is_bot ? undefined : message.from?.id;
   const day = new Date(message.date * 1000 || Date.now()).toISOString().slice(0, 10);
-  await record(user, day, start ? 'start' : 'request');
+  const visit = { at: message.date, update: ctx.update.update_id };
+  await record(user, day, start ? 'start' : 'request', 0, visit);
   if (start) {
     await api.sendMessage({ chat_id, text: 'Привет, я — Whisper. Пришли голосовуху, аудиофайл или кружок — я верну расшифровку!' });
   } else if (media.file_size > MAX_BYTES) {
@@ -23,7 +24,7 @@ export default async function (message, ctx) {
   } else {
     try {
       await tasks.enqueue('transcribe', {
-        chat_id, user, day, duration: media.duration,
+        chat_id, user, day, visit, duration: media.duration,
         message_id: message.message_id,
         file_id: media.file_id,
         circle: !!message.video_note,

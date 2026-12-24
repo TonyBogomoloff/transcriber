@@ -45,3 +45,4 @@ export const db = {
   get: (query, args = {}) => sql.prepare(query).get(args),
   all: query => sql.prepare(query).all(),
 };
+sql.exec('CREATE TABLE activity(user_id INTEGER, sent_at INTEGER, update_id INTEGER, kind TEXT, completed INTEGER, seconds INTEGER, UNIQUE(user_id,sent_at,update_id))');
