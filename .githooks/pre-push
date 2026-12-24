@@ -7,7 +7,7 @@ import sys
 def git(*args):
     return subprocess.check_output(['git', *args])
 
-secret = re.compile(rb'sk-[\w-]{20,}|(?:app)?\d{6,}:[\w-]{20,}|gh[pousr]_[\w]{25,}|github_pat_\w{30,}|-----BEGIN [\w ]*PRIVATE KEY-----|Bearer\s+[\w.-]{24,}')
+secret = re.compile(rb're_[A-Za-z0-9_-]{24,}|sk-[\w-]{20,}|(?:app)?\d{6,}:[\w-]{20,}|gh[pousr]_[\w]{25,}|github_pat_\w{30,}|-----BEGIN [\w ]*PRIVATE KEY-----|Bearer\s+[\w.-]{24,}')
 private = re.compile(rb'(^|/)(\.tgcloud|\.env[^/]*|config\.json|credentials|secrets\.json|[^/]+\.(pem|key))(/|$)')
 seen = set()
 for line in sys.stdin:

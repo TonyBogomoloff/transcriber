@@ -96,3 +96,38 @@ test('repeat visits keep original timestamps and only successful speech gets sec
     [1700086400, 'request', 1, 45],
   ]);
 });
+
+test('daily report separates returning users and excludes later and previous month usage', async () => {
+  const { report } = await import('../tgcloud/lib/report.js');
+  const { db } = await import('./sdk.js');
+  db.run(`INSERT INTO daily VALUES
+    (201,'2026-12-31',1,1,1,99),(201,'2027-01-01',0,2,1,70),
+    (202,'2027-01-01',1,0,0,0),(203,'2027-01-02',1,1,1,50)`, {});
+  const { body } = await report('2027-01-01');
+  assert.match(body, /Активных — 2\nНовых — 1\nВернувшихся — 1/);
+  assert.match(body, /С начала месяца по 2027-01-01\nУспешных расшифровок — 1 · 1 мин 10 с/);
+});
+
+test('scheduled preview uses the previous UTC date across the year boundary', async () => {
+  const { default: dailyReport } = await import('../tgcloud/tasks/dailyReport.js');
+  const preview = await dailyReport({ preview: true }, {
+    task: { schedule: { time: Date.parse('2027-01-01T09:00:00Z') / 1000 } },
+  });
+  assert.match(preview.subject, /2026-12-31/);
+});
+
+test('a repeated schedule cannot send twice after ambiguous delivery', async () => {
+  const { default: dailyReport } = await import('../tgcloud/tasks/dailyReport.js');
+  const { kv } = await import('./sdk.js');
+  const original = kv.get;
+  kv.get = async () => ({ from: 'bot@example.org', to: 'owner@example.org', token: 'test' });
+  reset({ status: 503 });
+  const ctx = { task: { schedule: { time: Date.parse('2027-01-02T09:00:00Z') / 1000 } } };
+  try {
+    await assert.rejects(dailyReport({}, ctx));
+    assert.equal(await dailyReport({}, ctx), 'duplicate');
+    assert.equal(requests.length, 1);
+  } finally {
+    kv.get = original;
+  }
+});
